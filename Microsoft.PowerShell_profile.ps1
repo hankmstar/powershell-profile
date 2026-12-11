@@ -4,7 +4,17 @@ if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name Terminal-Icons)) 
 }
 if ((-not $PSSenderInfo) -and (Get-Command eza -ErrorAction SilentlyContinue)) {
     Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
-    function ls { eza --icons --group-directories-first @args }
+    function ls {
+    $resolved = foreach ($arg in $args) {
+        if ($arg -notlike '-*' -and ($arg -match '[\*\?]')) {
+            $items = Get-ChildItem -Path $arg -Name -ErrorAction SilentlyContinue
+            if ($items) { $items } else { $arg }
+        } else {
+            $arg
+        }
+    }
+    eza --icons --group-directories-first @resolved
+}
 }
 if (Test-Path Alias:cd) { Remove-Item Alias:cd -Force }
 function Set-LocationWithPrev {
