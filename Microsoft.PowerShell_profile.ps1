@@ -160,3 +160,5 @@ function writef {
     [System.IO.File]::WriteAllText($fullPath, $Content, [System.Text.UTF8Encoding]::new($false))
     Write-Host "Wrote $Path" -ForegroundColor Green
 }
+# Default Get-Content (cat) encoding to UTF8 for PowerShell 5.1
+$PSDefaultParameterValues['Get-Content:Encoding'] = 'UTF8'
