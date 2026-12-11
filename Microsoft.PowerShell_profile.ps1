@@ -257,3 +257,39 @@ function sshscan {
     } | Format-Table -AutoSize
 }
 Set-Alias -Name sshsacn -Value sshscan
+
+# Generate (if missing), display, and copy local SSH public key to clipboard
+function sshkeyget {
+    $sshDir = "$env:USERPROFILE\.ssh"
+    $pubFile = "$sshDir\id_ed25519.pub"
+    if (-not (Test-Path $pubFile)) {
+        New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+        ssh-keygen -t ed25519 -N '""' -f "$sshDir\id_ed25519" | Out-Null
+    }
+    $key = (Get-Content $pubFile -Raw).Trim()
+    Set-Clipboard -Value $key
+    Write-Host "Public key copied to clipboard! Paste it on the target host with sshkeyset:" -ForegroundColor Green
+    Write-Output $key
+}
+
+# Authorize a public key on the current machine (e.g., 192.168.0.111) and enforce key-only auth
+function sshkeyset {
+    param(
+        [Parameter(Mandatory=$true)]
+        [string]$PublicKey
+    )
+    $authFile = "C:\ProgramData\ssh\administrators_authorized_keys"
+    New-Item -ItemType Directory -Force -Path "C:\ProgramData\ssh" | Out-Null
+    $existingKeys = if (Test-Path $authFile) { Get-Content $authFile } else { @() }
+    if ($existingKeys -notcontains $PublicKey.Trim()) {
+        Add-Content -Path $authFile -Value $PublicKey.Trim() -Encoding UTF8
+    }
+    icacls.exe $authFile /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F" | Out-Null
+
+    $cfg = "C:\ProgramData\ssh\sshd_config"
+    if (Test-Path $cfg) {
+        (Get-Content $cfg) -replace '^#?PasswordAuthentication\s+.*', 'PasswordAuthentication no' | Set-Content $cfg
+        Restart-Service sshd -ErrorAction SilentlyContinue
+    }
+    Write-Host "SSH public key authorized & password login disabled on $env:COMPUTERNAME." -ForegroundColor Green
+}
