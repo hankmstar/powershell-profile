@@ -199,3 +199,61 @@ function gcl {
     }
     git clone $url @ExtraArgs 2>&1 | ForEach-Object { "$_" }
 }
+
+# Remote/Local OpenSSH Service Toggle (default target: 192.168.0.111)
+function sshon {
+    param([string]$Target = "192.168.0.111")
+    $script = {
+        if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+            Write-Host "Installing OpenSSH Server..." -ForegroundColor Yellow
+            Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
+        }
+        Set-Service -Name sshd -StartupType Manual
+        Start-Service sshd
+        Get-Service sshd | Select-Object Name, Status, StartType
+    }
+    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
+        & $script
+    } else {
+        Invoke-Command -ComputerName $Target -ScriptBlock $script
+    }
+    Write-Host "SSH is ON ($Target)" -ForegroundColor Green
+}
+
+function sshoff {
+    param([string]$Target = "192.168.0.111")
+    $script = {
+        if (Get-Service sshd -ErrorAction SilentlyContinue) {
+            Stop-Service sshd -Force
+            Set-Service -Name sshd -StartupType Disabled
+            Get-Service sshd | Select-Object Name, Status, StartType
+        } else {
+            Write-Host "sshd service not installed." -ForegroundColor Yellow
+        }
+    }
+    if ($PSSenderInfo -or $Target -eq "localhost" -or $Target -eq "127.0.0.1") {
+        & $script
+    } else {
+        Invoke-Command -ComputerName $Target -ScriptBlock $script
+    }
+    Write-Host "SSH is OFF ($Target)" -ForegroundColor Cyan
+}
+
+# Fast 1-second LAN SSH (Port 22) scanner
+function sshscan {
+    param([string]$Subnet = "192.168.0")
+    Write-Host "Scanning $Subnet.1-254 for SSH (Port 22)..." -ForegroundColor Cyan
+    $tasks = 1..254 | ForEach-Object {
+        $ip = "$Subnet.$_"
+        $tcp = [System.Net.Sockets.TcpClient]::new()
+        [PSCustomObject]@{ IP = $ip; Tcp = $tcp; Task = $tcp.ConnectAsync($ip, 22) }
+    }
+    [System.Threading.Tasks.Task]::WaitAll(($tasks.Task), 400) | Out-Null
+    $tasks | ForEach-Object {
+        if ($_.Tcp.Connected) {
+            [PSCustomObject]@{ IP = $_.IP; SSH = "Open (Port 22)" }
+        }
+        $_.Tcp.Dispose()
+    } | Format-Table -AutoSize
+}
+Set-Alias -Name sshsacn -Value sshscan
