@@ -183,3 +183,19 @@ function findf {
     Get-ChildItem -Path $Path -Filter $filter -Recurse -File -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty FullName
 }
+
+# Git clone shortcut (supports full URL or "user/repo" or just "repo" under hankmstar)
+function gcl {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Repo,
+        [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$ExtraArgs
+    )
+    $url = if ($Repo -match '^https?://|^git@') {
+        $Repo
+    } elseif ($Repo -match '^[^/]+/[^/]+$') {
+        "https://github.com/$Repo.git"
+    } else {
+        "https://github.com/hankmstar/$Repo.git"
+    }
+    git clone $url @ExtraArgs 2>&1 | ForEach-Object { "$_" }
+}
