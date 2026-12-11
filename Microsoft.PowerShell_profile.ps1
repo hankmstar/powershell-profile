@@ -60,23 +60,34 @@ function open {
     Invoke-Item $Path
 }
 
-# 3. Git & GitHub Shortcuts
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+# 3. Git & GitHub Shortcuts (Skip Console/PSReadLine UI settings in Remote PSSession)
 $OutputEncoding = [System.Text.Encoding]::UTF8
+if (-not $PSSenderInfo) {
+    try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+}
+
 if (Get-Module -ListAvailable -Name posh-git) { Import-Module posh-git }
-if (Get-Module -ListAvailable -Name PSReadLine) {
+
+if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name PSReadLine)) {
     Import-Module PSReadLine
     if ((Get-Module PSReadLine).Version -ge [version]"2.1.0") {
-        Set-PSReadLineOption -PredictionSource History
-        Set-PSReadLineOption -PredictionViewStyle InlineView
+        try {
+            Set-PSReadLineOption -PredictionSource History
+            Set-PSReadLineOption -PredictionViewStyle InlineView
+        } catch {}
     }
     Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
     Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
     Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
 }
+
 if (Get-Command gh -ErrorAction SilentlyContinue) {
     Invoke-Expression -Command $(gh completion -s powershell | Out-String)
 }
+
+if (Test-Path Alias:gc) { Remove-Item Alias:gc -Force -ErrorAction SilentlyContinue }
+if (Test-Path Alias:gps) { Remove-Item Alias:gps -Force -ErrorAction SilentlyContinue }
+
 function gs { git status -s @args }
 function ga { git add @args }
 function gaa { git add --all @args }
@@ -91,6 +102,7 @@ function gps { git push -u origin HEAD @args }
 function gl { git log --oneline --graph --decorate -n 15 @args }
 function gst { git stash -u @args }
 function gstp { git stash pop @args }
+
 function gclean {
     $merged = git branch --merged | Select-String -NotMatch "main|master|\*"
     if ($merged) {
@@ -100,18 +112,13 @@ function gclean {
         Write-Host "No merged branches to clean." -ForegroundColor Yellow
     }
 }
+
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
-# Override built-in gc (Get-Content) and gps (Get-Process) aliases
-if (Test-Path Alias:gc) { Remove-Item Alias:gc -Force -ErrorAction SilentlyContinue }
-if (Test-Path Alias:gps) { Remove-Item Alias:gps -Force -ErrorAction SilentlyContinue }
-function gc { git commit -m @args }
-function gps { git push -u origin HEAD @args }
 
-# One-command profile sync to GitHub (works from any directory)
 function sync {
     param([string]$Message = "chore: update profile $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
-    $profileDir = Split-Path $PROFILE
+    $profileDir = if ($PROFILE) { Split-Path $PROFILE } else { "$HOME\Documents\WindowsPowerShell" }
     Push-Location $profileDir
     try {
         if (-not (git status --porcelain)) {
