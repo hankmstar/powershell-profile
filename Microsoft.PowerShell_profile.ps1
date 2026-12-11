@@ -1,6 +1,8 @@
-﻿# 1. Appearance & Navigation
-if (Get-Module -ListAvailable -Name Terminal-Icons) { Import-Module -Name Terminal-Icons }
-if (Get-Command eza -ErrorAction SilentlyContinue) {
+# 1. Appearance & Navigation
+if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name Terminal-Icons)) {
+    Import-Module -Name Terminal-Icons
+}
+if ((-not $PSSenderInfo) -and (Get-Command eza -ErrorAction SilentlyContinue)) {
     Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
     function ls { eza --icons --group-directories-first @args }
 }
@@ -19,7 +21,7 @@ function Set-LocationWithPrev {
 }
 Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
 Set-Alias -Name c -Value Clear-Host
-Set-Alias -Name l -Value ls
+function l { ls @args }
 
 # 2. Linux File Commands
 if (Test-Path Alias:rm) { Remove-Item Alias:rm -Force }
@@ -60,14 +62,12 @@ function open {
     Invoke-Item $Path
 }
 
-# 3. Git & GitHub Shortcuts (Skip Console/PSReadLine UI settings in Remote PSSession)
+# 3. Git & GitHub Shortcuts
 $OutputEncoding = [System.Text.Encoding]::UTF8
 if (-not $PSSenderInfo) {
     try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 }
-
 if (Get-Module -ListAvailable -Name posh-git) { Import-Module posh-git }
-
 if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name PSReadLine)) {
     Import-Module PSReadLine
     if ((Get-Module PSReadLine).Version -ge [version]"2.1.0") {
@@ -80,11 +80,9 @@ if ((-not $PSSenderInfo) -and (Get-Module -ListAvailable -Name PSReadLine)) {
     Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
     Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
 }
-
 if (Get-Command gh -ErrorAction SilentlyContinue) {
     Invoke-Expression -Command $(gh completion -s powershell | Out-String)
 }
-
 if (Test-Path Alias:gc) { Remove-Item Alias:gc -Force -ErrorAction SilentlyContinue }
 if (Test-Path Alias:gps) { Remove-Item Alias:gps -Force -ErrorAction SilentlyContinue }
 
@@ -102,7 +100,6 @@ function gps { git push -u origin HEAD @args }
 function gl { git log --oneline --graph --decorate -n 15 @args }
 function gst { git stash -u @args }
 function gstp { git stash pop @args }
-
 function gclean {
     $merged = git branch --merged | Select-String -NotMatch "main|master|\*"
     if ($merged) {
@@ -112,10 +109,8 @@ function gclean {
         Write-Host "No merged branches to clean." -ForegroundColor Yellow
     }
 }
-
 function gpr { gh pr create --fill @args }
 function gprv { gh pr view --web @args }
-
 function sync {
     param([string]$Message = "chore: update profile $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
     $profileDir = if ($PROFILE) { Split-Path $PROFILE } else { "$HOME\Documents\WindowsPowerShell" }
@@ -129,7 +124,5 @@ function sync {
         git commit -m $Message
         git push -u origin HEAD
         Write-Host "Profile synced to GitHub successfully!" -ForegroundColor Green
-    } finally {
-        Pop-Location
-    }
+    } finally { Pop-Location }
 }
