@@ -293,3 +293,9 @@ function sshkeyset {
     }
     Write-Host "SSH public key authorized & password login disabled on $env:COMPUTERNAME." -ForegroundColor Green
 }
+
+# Quick SSH connect to 192.168.0.111
+function ssh111 {
+    param([string]$User = "user", [string]$Target = "192.168.0.111")
+    ssh "$User@$Target"
+}
