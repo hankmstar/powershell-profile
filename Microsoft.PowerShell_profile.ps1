@@ -1,26 +1,109 @@
-﻿Import-Module -Name Terminal-Icons
-
-Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
-function ls { eza --icons --group-directories-first @args }
-
+﻿# 1. Appearance & Navigation
+if (Get-Module -ListAvailable -Name Terminal-Icons) { Import-Module -Name Terminal-Icons }
+if (Get-Command eza -ErrorAction SilentlyContinue) {
+    Remove-Item Alias:ls -Force -ErrorAction SilentlyContinue
+    function ls { eza --icons --group-directories-first @args }
+}
 if (Test-Path Alias:cd) { Remove-Item Alias:cd -Force }
-
 function Set-LocationWithPrev {
     if ($args.Count -eq 1 -and $args[0] -eq '-') {
         if ($global:PrevPath) {
             $current = (Get-Location).Path
             Microsoft.PowerShell.Management\Set-Location $global:PrevPath
             $global:PrevPath = $current
-        } else {
-            Write-Warning "No previous directory recorded"
-        }
+        } else { Write-Warning "No previous directory recorded" }
     } else {
         $global:PrevPath = (Get-Location).Path
         Microsoft.PowerShell.Management\Set-Location @args
     }
 }
-
 Set-Alias -Name cd -Value Set-LocationWithPrev -Option AllScope -Force
-
 Set-Alias -Name c -Value Clear-Host
 Set-Alias -Name l -Value ls
+
+# 2. Linux File Commands
+if (Test-Path Alias:rm) { Remove-Item Alias:rm -Force }
+function rm {
+    param([switch]$r, [switch]$f, [switch]$rf, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Paths)
+    $params = @{}
+    if ($r -or $rf) { $params['Recurse'] = $true }
+    if ($f -or $rf) { $params['Force'] = $true }
+    Remove-Item @params -Path $Paths
+}
+function ll { Get-ChildItem @args }
+function la { Get-ChildItem -Force @args }
+function touch {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (Test-Path $Path) { (Get-Item $Path).LastWriteTime = Get-Date }
+    else { New-Item -ItemType File -Path $Path | Out-Null }
+}
+function grep {
+    param([Parameter(Mandatory = $true, Position = 0)][string]$Pattern, [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Path)
+    if ($Path) { Select-String -Pattern $Pattern -Path $Path }
+    else { $input | Select-String -Pattern $Pattern }
+}
+function head {
+    param([Parameter(Mandatory = $true, Position = 0)][string]$Path, [int]$n = 10)
+    Get-Content -Path $Path -TotalCount $n
+}
+function tail {
+    param([Parameter(Mandatory = $true, Position = 0)][string]$Path, [int]$n = 10, [switch]$f)
+    if ($f) { Get-Content -Path $Path -Tail $n -Wait }
+    else { Get-Content -Path $Path -Tail $n }
+}
+function which {
+    param([Parameter(Mandatory = $true)][string]$Command)
+    Get-Command $Command -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+}
+function open {
+    param([string]$Path = ".")
+    Invoke-Item $Path
+}
+
+# 3. Git & GitHub Shortcuts
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+if (Get-Module -ListAvailable -Name posh-git) { Import-Module posh-git }
+if (Get-Module -ListAvailable -Name PSReadLine) {
+    Import-Module PSReadLine
+    if ((Get-Module PSReadLine).Version -ge [version]"2.1.0") {
+        Set-PSReadLineOption -PredictionSource History
+        Set-PSReadLineOption -PredictionViewStyle InlineView
+    }
+    Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
+    Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
+    Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
+}
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    Invoke-Expression -Command $(gh completion -s powershell | Out-String)
+}
+function gs { git status -s @args }
+function ga { git add @args }
+function gaa { git add --all @args }
+function gc { git commit -m @args }
+function gca { git commit --amend --no-edit @args }
+function gd { git diff @args }
+function gds { git diff --staged @args }
+function gsw { git switch @args }
+function gswc { git switch -c @args }
+function gpl { git pull --rebase @args }
+function gps { git push -u origin HEAD @args }
+function gl { git log --oneline --graph --decorate -n 15 @args }
+function gst { git stash -u @args }
+function gstp { git stash pop @args }
+function gclean {
+    $merged = git branch --merged | Select-String -NotMatch "main|master|\*"
+    if ($merged) {
+        $merged | ForEach-Object { git branch -d $_.ToString().Trim() }
+        Write-Host "Cleaned merged branches." -ForegroundColor Green
+    } else {
+        Write-Host "No merged branches to clean." -ForegroundColor Yellow
+    }
+}
+function gpr { gh pr create --fill @args }
+function gprv { gh pr view --web @args }
+# Override built-in gc (Get-Content) and gps (Get-Process) aliases
+if (Test-Path Alias:gc) { Remove-Item Alias:gc -Force -ErrorAction SilentlyContinue }
+if (Test-Path Alias:gps) { Remove-Item Alias:gps -Force -ErrorAction SilentlyContinue }
+function gc { git commit -m @args }
+function gps { git push -u origin HEAD @args }
