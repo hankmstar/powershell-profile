@@ -172,3 +172,14 @@ function writef {
 }
 # Default Get-Content (cat) encoding to UTF8 for PowerShell 5.1
 $PSDefaultParameterValues['Get-Content:Encoding'] = 'UTF8'
+
+# Recursive file search returning FullName (like Linux find)
+function findf {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
+        [Parameter(Position = 1)][string]$Path = "."
+    )
+    $filter = if ($Pattern -match '[\*\?]') { $Pattern } else { "*$Pattern*" }
+    Get-ChildItem -Path $Path -Filter $filter -Recurse -File -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty FullName
+}
