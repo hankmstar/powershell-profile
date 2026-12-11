@@ -107,3 +107,22 @@ if (Test-Path Alias:gc) { Remove-Item Alias:gc -Force -ErrorAction SilentlyConti
 if (Test-Path Alias:gps) { Remove-Item Alias:gps -Force -ErrorAction SilentlyContinue }
 function gc { git commit -m @args }
 function gps { git push -u origin HEAD @args }
+
+# One-command profile sync to GitHub (works from any directory)
+function sync {
+    param([string]$Message = "chore: update profile $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    $profileDir = Split-Path $PROFILE
+    Push-Location $profileDir
+    try {
+        if (-not (git status --porcelain)) {
+            Write-Host "Profile is already up to date. Nothing to sync." -ForegroundColor Yellow
+            return
+        }
+        git add --all
+        git commit -m $Message
+        git push -u origin HEAD
+        Write-Host "Profile synced to GitHub successfully!" -ForegroundColor Green
+    } finally {
+        Pop-Location
+    }
+}
