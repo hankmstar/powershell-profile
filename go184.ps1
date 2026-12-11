@@ -1,0 +1,1 @@
+Enter-PSSession -ComputerName 192.168.0.184 -Credential user
