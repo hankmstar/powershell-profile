@@ -126,3 +126,37 @@ function sync {
         Write-Host "Profile synced to GitHub successfully!" -ForegroundColor Green
     } finally { Pop-Location }
 }
+
+# 4. Remote File Editing Helpers (sed, append, writef)
+function sed {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
+        [Parameter(Mandatory = $true, Position = 1)][string]$Pattern,
+        [Parameter(Mandatory = $true, Position = 2)][string]$Replacement
+    )
+    $content = Get-Content -Path $Path -Raw -Encoding UTF8
+    $updated = $content -replace $Pattern, $Replacement
+    $fullPath = (Resolve-Path $Path).Path
+    [System.IO.File]::WriteAllText($fullPath, $updated, [System.Text.UTF8Encoding]::new($false))
+    Write-Host "Updated $Path" -ForegroundColor Green
+}
+
+function append {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
+        [Parameter(Mandatory = $true, Position = 1)][string]$Text
+    )
+    $fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
+    [System.IO.File]::AppendAllText($fullPath, "`r`n$Text", [System.Text.UTF8Encoding]::new($false))
+    Write-Host "Appended to $Path" -ForegroundColor Green
+}
+
+function writef {
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
+        [Parameter(Mandatory = $true, Position = 1)][string]$Content
+    )
+    $fullPath = if (Test-Path $Path) { (Resolve-Path $Path).Path } else { Join-Path (Get-Location) $Path }
+    [System.IO.File]::WriteAllText($fullPath, $Content, [System.Text.UTF8Encoding]::new($false))
+    Write-Host "Wrote $Path" -ForegroundColor Green
+}
